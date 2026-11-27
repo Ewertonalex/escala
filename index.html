@@ -46,7 +46,6 @@
           <p id="usuario-logado">supervisor</p>
         </div>
         <button id="btn-sair" type="button">Sair</button>
-        <button id="btn-imprimir" class="btn-primario btn-imprimir" type="button">Imprimir</button>
       </div>
     </header>
 
@@ -80,10 +79,41 @@
         </div>
         <p id="aviso-grade" class="aviso" hidden>A equipe mudou. Atualize a escala para aplicar na grade. O que já foi pintado será substituído.</p>
 
-        <div class="busca">
-          <label for="busca">Consultar pessoa</label>
-          <input id="busca" type="search" placeholder="Digite o nome para ver onde e em qual horário está" autocomplete="off">
-          <div id="busca-resultado" class="busca-resultado"></div>
+        <div class="menu-acoes" role="group" aria-label="O que você quer fazer">
+          <button id="menu-consulta" type="button" data-painel="consulta" aria-pressed="false">Consultar pessoa</button>
+          <button id="menu-nova" type="button" data-painel="nova" aria-pressed="false">Adicionar pessoa</button>
+        </div>
+
+        <div id="painel-consulta" class="painel-escolha" hidden>
+          <div class="busca">
+            <label for="busca">Consultar pessoa</label>
+            <input id="busca" type="search" placeholder="Digite o nome para ver onde e em qual horário está" autocomplete="off">
+            <div id="busca-resultado" class="busca-resultado"></div>
+          </div>
+        </div>
+
+        <div id="painel-nova" class="painel-escolha" hidden>
+          <form id="form-pessoa" class="nova-pessoa">
+            <h3>Chegou alguém novo</h3>
+            <div>
+              <label for="nova-nome">Nome</label>
+              <input id="nova-nome" maxlength="40" placeholder="Nome" autocomplete="off">
+            </div>
+            <div>
+              <label for="nova-local">Local</label>
+              <select id="nova-local"></select>
+            </div>
+            <div>
+              <label for="nova-horario">Horário</label>
+              <select id="nova-horario"></select>
+            </div>
+            <div>
+              <label for="nova-sabado">Sábado</label>
+              <select id="nova-sabado"></select>
+            </div>
+            <button class="btn-primario btn-adicionar" type="submit">Adicionar</button>
+            <p id="nova-erro" class="erro" hidden></p>
+          </form>
         </div>
 
         <div class="regras">
@@ -98,27 +128,6 @@
         <div class="tabela-wrap">
           <table class="equipe" id="tabela-equipe"></table>
         </div>
-        <form id="form-pessoa" class="nova-pessoa">
-          <h3>Chegou alguém novo</h3>
-          <div>
-            <label for="nova-nome">Nome</label>
-            <input id="nova-nome" maxlength="40" placeholder="Nome" autocomplete="off">
-          </div>
-          <div>
-            <label for="nova-local">Local</label>
-            <select id="nova-local"></select>
-          </div>
-          <div>
-            <label for="nova-horario">Horário</label>
-            <select id="nova-horario"></select>
-          </div>
-          <div>
-            <label for="nova-sabado">Sábado</label>
-            <select id="nova-sabado"></select>
-          </div>
-          <button class="btn-primario btn-adicionar" type="submit">Adicionar</button>
-          <p id="nova-erro" class="erro" hidden></p>
-        </form>
 
         <h3>Pincel</h3>
         <p class="ajuda">Toque num código e depois na célula, ou no número do dia para preencher a coluna. Domingo não muda.</p>
@@ -132,6 +141,15 @@
         <p id="pincel-atual" class="pincel-atual"></p>
       </section>
 
+      <div class="folha-acoes no-print">
+        <div>
+          <strong>Escala montada</strong>
+          <span>Baixe o PDF desta folha.</span>
+        </div>
+        <div class="folha-botoes">
+          <button id="btn-pdf" class="btn-primario btn-pdf" type="button">Gerar PDF</button>
+        </div>
+      </div>
       <article id="folha" class="folha">
         <header class="folha-topo">
           <div class="marca">
@@ -183,6 +201,9 @@
       </article>
     </main>
   </div>
+  <div id="pdf-host" class="pdf-host"></div>
+  <script src="assets/cbtu-logo.js"></script>
+  <script src="vendor/html2pdf.bundle.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

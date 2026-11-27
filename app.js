@@ -39,6 +39,7 @@ const LEGENDAS = [
 
 const EQUIPE_INICIAL = [
   { nome: "ADRIANO", local: "JP", horario: "H2", sabado: "A" },
+  { nome: "ANDRE", local: "", horario: "", sabado: "B" },
   { nome: "ELTON", local: "SUP", horario: "", sabado: "todos" },
   { nome: "ERANDIR", local: "JP", horario: "H1", sabado: "B" },
   { nome: "EWERTON", local: "JP", horario: "H1", sabado: "A" },
@@ -46,12 +47,11 @@ const EQUIPE_INICIAL = [
   { nome: "HOLANDA", local: "JP", horario: "H5", sabado: "B" },
   { nome: "JOSINALDO", local: "CB", horario: "H2", sabado: "A" },
   { nome: "KATY", local: "SUP", horario: "", sabado: "B" },
+  { nome: "MATIAS", local: "", horario: "", sabado: "A" },
   { nome: "MOISES", local: "JP", horario: "H1", sabado: "B" },
   { nome: "NORBERTO", local: "JP", horario: "H1", sabado: "B" },
   { nome: "TOBIAS", local: "JP", horario: "H4", sabado: "A" },
   { nome: "WASHINTON", local: "", horario: "", sabado: "nenhum" },
-  { nome: "MATIAS", local: "", horario: "", sabado: "A" },
-  { nome: "ANDRE", local: "", horario: "", sabado: "B" },
 ];
 
 const NOTAS_PADRAO = "Deve ser respeitado o intervalo intrajornada de 1h para repouso ou alimentação em todos os dias de trabalho, inclusive aos sábados.\n\nEm anexo segue a escala para o serviço nos trens extras.";
@@ -62,6 +62,7 @@ const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julh
 const $ = (id) => document.getElementById(id);
 
 let estado = carregar();
+ordenarPessoas();
 
 function carregar() {
   const hoje = new Date();
@@ -110,6 +111,27 @@ function mesclarEquipe(salvas) {
     if (!nomes.has(chaveNome(pessoa.nome))) lista.push(structuredClone(pessoa));
   });
   return lista;
+}
+
+function ordenarPessoas() {
+  const total = diasNoMes(estado.ano, estado.mes);
+  const blocos = estado.pessoas.map((pessoa, indice) => {
+    const dias = {};
+    for (let dia = 1; dia <= total; dia += 1) {
+      const chave = `${indice}-${dia}`;
+      if (Object.prototype.hasOwnProperty.call(estado.celulas, chave)) dias[dia] = estado.celulas[chave];
+    }
+    return { pessoa, dias };
+  });
+  blocos.sort((a, b) => chaveNome(a.pessoa.nome).localeCompare(chaveNome(b.pessoa.nome), "pt-BR"));
+  const novas = {};
+  blocos.forEach((bloco, indice) => {
+    Object.entries(bloco.dias).forEach(([dia, valor]) => {
+      novas[`${indice}-${dia}`] = valor;
+    });
+  });
+  estado.pessoas = blocos.map((bloco) => bloco.pessoa);
+  estado.celulas = novas;
 }
 
 function salvar() {
@@ -172,15 +194,24 @@ function codigoPadrao(pessoa, dia) {
 }
 
 function classeCodigo(codigo, semana) {
-  if (semana === 0 || codigo === "D") return "domingo";
-  if (codigo === "FO") return "folga";
-  if (codigo === "FR") return "feriado";
-  if (codigo === "FE") return "ferias";
-  if (["LM", "DC", "AF", "LA", "LP"].includes(codigo)) return "licenca";
-  if (!codigo && semana === 6) return "sabado";
-  if (!codigo) return "vazio";
-  if (semana === 6) return "sabado";
-  return "";
+  const classes = [];
+  if (semana === 0) classes.push("domingo");
+  else if (semana === 6) classes.push("sabado");
+  const legendas = {
+    D: "descanso",
+    FO: "folga",
+    FR: "feriado",
+    FE: "ferias",
+    LM: "medica",
+    DC: "cronica",
+    AF: "eleitoral",
+    LA: "acompanhante",
+    LP: "paternidade",
+    SUP: "supervisao",
+  };
+  if (legendas[codigo]) classes.push(legendas[codigo]);
+  else if (!codigo) classes.push("vazio");
+  return classes.join(" ");
 }
 
 function detalheCodigo(codigo) {
@@ -206,6 +237,7 @@ function textoPincel(codigo) {
 }
 
 function gerar() {
+  ordenarPessoas();
   const total = diasNoMes(estado.ano, estado.mes);
   estado.celulas = {};
   estado.pessoas.forEach((pessoa, indice) => {
@@ -319,10 +351,11 @@ function renderGrade() {
   cabeca += "</tr>";
   const termo = chaveNome(estado.busca);
   const corpo = estado.pessoas.map((pessoa, indice) => {
-    const faixa = `faixa-${indice % 6}`;
+    const faixa = `faixa-${indice % 2}`;
     const achou = termo && chaveNome(pessoa.nome).includes(termo);
     const marca = termo ? (achou ? " destaque" : " apagada") : "";
-    let linha = `<tr class="${faixa}${marca}"><th class="nome">${escapeHtml(pessoa.nome || "—")}</th>`;
+    const supervisao = pessoa.local === "SUP" ? `<span class="marca-sup">Supervisão</span>` : "";
+    let linha = `<tr class="${faixa}${marca}"><th class="nome">${escapeHtml(pessoa.nome || "—")}${supervisao}</th>`;
     for (let dia = 1; dia <= total; dia += 1) {
       const semana = diaSemana(estado.ano, estado.mes, dia);
       const codigo = estado.celulas[`${indice}-${dia}`] || "";
@@ -334,10 +367,27 @@ function renderGrade() {
   $("grade").innerHTML = cabeca + corpo;
 }
 
+function classeLegenda(sigla) {
+  return {
+    D: "descanso",
+    LM: "medica",
+    DC: "cronica",
+    FE: "ferias",
+    FR: "feriado",
+    AF: "eleitoral",
+    LA: "acompanhante",
+    LP: "paternidade",
+    SUP: "supervisao",
+    FO: "folga",
+  }[sigla] || "";
+}
+
 function renderLegendas() {
   $("tabela-horarios").innerHTML = HORARIOS.map((item) => `<tr><td>${item.id}</td><td>${item.texto} · ${item.dias}</td></tr>`).join("");
   $("tabela-locais").innerHTML = LOCAIS.map(([sigla, nome]) => `<tr><td>${sigla}</td><td>${nome}</td></tr>`).join("");
-  $("tabela-legendas").innerHTML = LEGENDAS.map(([sigla, nome]) => `<tr><td>${sigla}</td><td>${nome}</td></tr>`).join("");
+  $("tabela-legendas").innerHTML = LEGENDAS.map(([sigla, nome]) => (
+    `<tr><td class="legenda-cor ${classeLegenda(sigla)}">${sigla}</td><td>${nome}</td></tr>`
+  )).join("");
 }
 
 function atualizarSabados() {
@@ -389,6 +439,7 @@ function adicionarPessoa(evento) {
   for (let dia = 1; dia <= total; dia += 1) {
     estado.celulas[`${indice}-${dia}`] = codigoPadrao(pessoa, dia);
   }
+  ordenarPessoas();
   estado.gerada = true;
   estado.alterada = false;
   $("nova-nome").value = "";
@@ -444,8 +495,8 @@ function renderBusca() {
   painel.innerHTML = achados.map(({ pessoa, indice }) => {
     const base = detalheCodigo(codigoBase(pessoa));
     const sabado = detalheCodigo(pessoa.local ? codigoSabado(pessoa) : "");
-    const resumo = `<p class="busca-resumo"><strong>${escapeHtml(pessoa.nome)}</strong> · semana: ${escapeHtml(base.sigla)} — ${escapeHtml(base.texto)}. Sábado trabalhado: ${escapeHtml(sabado.sigla)} — ${escapeHtml(sabado.texto)}.</p>`;
-    if (achados.length > 3) return resumo;
+    const resumo = `<div class="consulta-topo"><p class="busca-resumo"><strong>${escapeHtml(pessoa.nome)}</strong> · semana: ${escapeHtml(base.sigla)} — ${escapeHtml(base.texto)}. Sábado trabalhado: ${escapeHtml(sabado.sigla)} — ${escapeHtml(sabado.texto)}.</p><button type="button" class="btn-primario btn-pdf-pessoa" data-pdf-pessoa="${indice}">Gerar PDF</button></div>`;
+    if (achados.length > 3) return `<div class="consulta">${resumo}</div>`;
     const dias = [];
     for (let dia = 1; dia <= total; dia += 1) {
       const codigo = estado.celulas[`${indice}-${dia}`] || "";
@@ -453,7 +504,7 @@ function renderBusca() {
       const semana = SEMANA[diaSemana(estado.ano, estado.mes, dia)];
       dias.push(`<div class="consulta-dia ${classeCodigo(codigo, diaSemana(estado.ano, estado.mes, dia))}"><strong>${String(dia).padStart(2, "0")} ${semana}</strong><span>${escapeHtml(info.sigla)}</span><small>${escapeHtml(info.texto)}</small></div>`);
     }
-    return `${resumo}<div class="consulta-dias">${dias.join("")}</div>`;
+    return `<div class="consulta">${resumo}<div class="consulta-dias">${dias.join("")}</div></div>`;
   }).join("");
 }
 
@@ -531,7 +582,261 @@ function sair() {
 
 $("form-acesso").addEventListener("submit", entrar);
 $("btn-sair").addEventListener("click", sair);
-$("btn-imprimir").addEventListener("click", () => window.print());
+$("btn-pdf").addEventListener("click", gerarPdf);
+
+function nomeArquivoPdf() {
+  const mes = MESES[estado.mes - 1] || "escala";
+  return `escala-${mes}-${estado.ano}.pdf`;
+}
+
+function opcoesPdf(opcoes) {
+  return {
+    margin: opcoes.margem,
+    image: { type: "jpeg", quality: 0.95 },
+    html2canvas: {
+      scale: 2,
+      backgroundColor: "#ffffff",
+      useCORS: true,
+      x: 0,
+      y: 0,
+      scrollX: 0,
+      scrollY: 0,
+      windowWidth: opcoes.largura,
+    },
+    jsPDF: { unit: "mm", format: "a4", orientation: opcoes.orientacao },
+    pagebreak: { mode: ["legacy"] },
+  };
+}
+
+function prepararImagensPdf(elemento) {
+  if (typeof LOGO_ESCALA !== "string") return;
+  elemento.querySelectorAll("img").forEach((imagem) => {
+    const origem = imagem.getAttribute("src") || "";
+    if (origem.includes("cbtu-logo")) imagem.setAttribute("src", LOGO_ESCALA);
+  });
+}
+
+function posicionarCaptura(elemento) {
+  const overlay = document.querySelector(".html2pdf__overlay");
+  const container = document.querySelector(".html2pdf__container");
+  if (!overlay || !container) return null;
+  const largura = Math.max(elemento.scrollWidth, elemento.offsetWidth) + 80;
+  const altura = Math.max(elemento.scrollHeight, elemento.offsetHeight) + 80;
+  overlay.style.overflow = "visible";
+  overlay.style.position = "absolute";
+  overlay.style.left = "0";
+  overlay.style.top = "0";
+  overlay.style.right = "auto";
+  overlay.style.bottom = "auto";
+  overlay.style.width = `${largura}px`;
+  overlay.style.height = `${altura}px`;
+  container.style.overflow = "visible";
+  container.style.position = "absolute";
+  container.style.left = "0";
+  container.style.top = "0";
+  container.style.right = "auto";
+  container.style.margin = "0";
+  container.style.width = "max-content";
+  container.style.height = "auto";
+  container.style.transform = "none";
+  return container.getBoundingClientRect();
+}
+
+function salvarArquivoPdf(pdf, arquivo) {
+  const url = URL.createObjectURL(pdf.output("blob"));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = arquivo;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+async function baixarPdf(elemento, arquivo, opcoes) {
+  prepararImagensPdf(elemento);
+  const host = $("pdf-host");
+  host.replaceChildren();
+  host.appendChild(elemento);
+  const rolagemX = window.scrollX;
+  const rolagemY = window.scrollY;
+  window.scrollTo(0, 0);
+  const observar = new MutationObserver(() => posicionarCaptura(elemento));
+  observar.observe(document.body, { childList: true, subtree: true });
+  try {
+    await Promise.all([...elemento.querySelectorAll("img")].map((imagem) => imagem.decode().catch(() => {})));
+    const ajustes = opcoesPdf(opcoes);
+    const caixa = elemento.getBoundingClientRect();
+    const larguraFolha = Math.ceil(Math.max(elemento.scrollWidth, elemento.offsetWidth, caixa.width)) + 24;
+    const alturaFolha = Math.ceil(Math.max(elemento.scrollHeight, elemento.offsetHeight, caixa.height)) + 16;
+    ajustes.html2canvas.scale = 2;
+    ajustes.html2canvas.scrollX = 0;
+    ajustes.html2canvas.scrollY = 0;
+    ajustes.html2canvas.windowWidth = Math.max(larguraFolha + 80, window.innerWidth);
+    ajustes.html2canvas.windowHeight = Math.max(alturaFolha + 80, window.innerHeight);
+    ajustes.html2canvas.width = larguraFolha;
+    ajustes.html2canvas.height = alturaFolha;
+    ajustes.html2canvas.onclone = (documento) => {
+      documento.documentElement.style.margin = "0";
+      documento.body.style.margin = "0";
+      documento.querySelectorAll(".html2pdf__container, .folha-pdf, .folha-pessoa").forEach((folha) => {
+        folha.style.position = "relative";
+        folha.style.left = "0";
+        folha.style.top = "0";
+        folha.style.right = "auto";
+        folha.style.margin = "0";
+        folha.style.transform = "none";
+      });
+      documento.querySelectorAll(".nome, .nome-head").forEach((celula) => {
+        celula.style.position = "static";
+        celula.style.left = "auto";
+      });
+    };
+    if (opcoes.umaPagina) {
+      ajustes.margin = 0;
+      ajustes.jsPDF = {
+        unit: "px",
+        format: [larguraFolha, alturaFolha],
+        orientation: larguraFolha >= alturaFolha ? "landscape" : "portrait",
+        hotfixes: ["px_scaling"],
+      };
+    }
+    const worker = html2pdf().set({ ...ajustes, filename: arquivo }).from(elemento);
+    if (opcoes.umaPagina) {
+      await worker.toContainer();
+      const origem = posicionarCaptura(elemento);
+      if (origem) {
+        ajustes.html2canvas.x = origem.left;
+        ajustes.html2canvas.y = origem.top;
+      }
+      await worker.toCanvas();
+      const tela = await worker.get("canvas");
+      await worker.toPdf();
+      const pdf = await worker.get("pdf");
+      const total = pdf.internal.getNumberOfPages();
+      for (let pagina = total; pagina >= 1; pagina -= 1) pdf.deletePage(pagina);
+      pdf.addPage("a4", "landscape");
+      const largura = pdf.internal.pageSize.getWidth();
+      const altura = pdf.internal.pageSize.getHeight();
+      const margem = 4;
+      const utilLargura = largura - margem * 2;
+      const utilAltura = altura - margem * 2;
+      const proporcao = Math.min(utilLargura / tela.width, utilAltura / tela.height);
+      const desenhoLargura = tela.width * proporcao;
+      const desenhoAltura = tela.height * proporcao;
+      const x = (largura - desenhoLargura) / 2;
+      const y = (altura - desenhoAltura) / 2;
+      pdf.addImage(tela.toDataURL("image/jpeg", 0.95), "JPEG", x, y, desenhoLargura, desenhoAltura);
+      salvarArquivoPdf(pdf, arquivo);
+      return true;
+    }
+    await worker.save();
+    return true;
+  } finally {
+    observar.disconnect();
+    window.scrollTo(rolagemX, rolagemY);
+    host.replaceChildren();
+  }
+}
+
+async function gerarPdf() {
+  if (!estado.gerada) gerar();
+  const botao = $("btn-pdf");
+  botao.disabled = true;
+  botao.textContent = "Gerando PDF…";
+  const clone = $("folha").cloneNode(true);
+  clone.removeAttribute("id");
+  clone.classList.add("folha-pdf");
+  clone.querySelectorAll("[id]").forEach((elemento) => elemento.removeAttribute("id"));
+  clone.querySelectorAll(".no-print").forEach((elemento) => elemento.remove());
+  clone.querySelectorAll("tr").forEach((linha) => linha.classList.remove("destaque", "apagada"));
+  const notas = clone.querySelector("textarea");
+  if (notas) {
+    const bloco = document.createElement("div");
+    bloco.className = "notas";
+    bloco.textContent = $("notas").value;
+    notas.replaceWith(bloco);
+  }
+  try {
+    await baixarPdf(clone, nomeArquivoPdf(), { margem: 0, largura: 1600, orientacao: "landscape", umaPagina: true });
+  } catch {
+    botao.textContent = "Não foi possível gerar";
+    await new Promise((resolver) => setTimeout(resolver, 1600));
+  } finally {
+    botao.disabled = false;
+    botao.textContent = "Gerar PDF";
+  }
+}
+
+function nomeArquivoPessoa(pessoa) {
+  const mes = MESES[estado.mes - 1] || "escala";
+  const nome = chaveNome(pessoa.nome).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "pessoa";
+  return `escala-${nome}-${mes}-${estado.ano}.pdf`;
+}
+
+function folhaDaPessoa(indice) {
+  const pessoa = estado.pessoas[indice];
+  const total = diasNoMes(estado.ano, estado.mes);
+  const mes = MESES[estado.mes - 1];
+  const base = detalheCodigo(codigoBase(pessoa));
+  const sabado = detalheCodigo(pessoa.local ? codigoSabado(pessoa) : "");
+  const artigo = document.createElement("article");
+  artigo.className = "folha-pessoa";
+  const cartoes = [];
+  const usados = [];
+  for (let dia = 1; dia <= total; dia += 1) {
+    const semana = diaSemana(estado.ano, estado.mes, dia);
+    const codigo = estado.celulas[`${indice}-${dia}`] || "";
+    const info = detalheCodigo(codigo);
+    if (codigo && !usados.includes(codigo)) usados.push(codigo);
+    cartoes.push(`<div class="pessoa-cartao ${classeCodigo(codigo, semana)}"><strong>${String(dia).padStart(2, "0")} ${SEMANA[semana]}</strong><span>${escapeHtml(info.sigla)}</span><small>${escapeHtml(info.texto)}</small></div>`);
+  }
+  const legenda = usados.map((codigo) => {
+    const info = detalheCodigo(codigo);
+    return `<span class="pessoa-chip ${classeLegenda(codigo)}"><b>${escapeHtml(info.sigla)}</b> ${escapeHtml(info.texto)}</span>`;
+  }).join("");
+  artigo.innerHTML = `
+    <header class="pessoa-topo">
+      <img src="assets/cbtu-logo.png" alt="Companhia Brasileira de Trens Urbanos — CBTU">
+      <div>
+        <p class="pessoa-area">Segurança Operacional · ASO</p>
+        <h1>${escapeHtml(pessoa.nome || "—")}</h1>
+        <p class="pessoa-periodo">${mes}/${estado.ano}</p>
+      </div>
+    </header>
+    <p class="pessoa-resumo">Semana: <strong>${escapeHtml(base.sigla)}</strong> — ${escapeHtml(base.texto)}. Sábado trabalhado: <strong>${escapeHtml(sabado.sigla)}</strong> — ${escapeHtml(sabado.texto)}.</p>
+    <div class="pessoa-cartoes">${cartoes.join("")}</div>
+    <div class="pessoa-legendas">${legenda}</div>
+    <p class="pessoa-rodape">Escala individual · CBTU João Pessoa</p>
+  `;
+  return artigo;
+}
+
+async function gerarPdfPessoa(indice, botao) {
+  const pessoa = estado.pessoas[indice];
+  if (!pessoa) return;
+  botao.disabled = true;
+  botao.textContent = "Gerando PDF…";
+  let falhou = false;
+  try {
+    await baixarPdf(folhaDaPessoa(indice), nomeArquivoPessoa(pessoa), {
+      margem: 0,
+      largura: 1000,
+      orientacao: "landscape",
+      umaPagina: true,
+    });
+  } catch {
+    falhou = true;
+  } finally {
+    botao.disabled = false;
+    botao.textContent = falhou ? "Não foi possível gerar" : "Gerar PDF";
+  }
+  if (falhou) {
+    setTimeout(() => {
+      if (botao.isConnected) botao.textContent = "Gerar PDF";
+    }, 2000);
+  }
+}
 $("notas").addEventListener("input", () => {
   estado.notas = $("notas").value;
   salvar();
@@ -539,6 +844,26 @@ $("notas").addEventListener("input", () => {
 });
 window.addEventListener("beforeprint", ajustarNotas);
 $("btn-gerar").addEventListener("click", gerar);
+
+function escolherPainel(nome) {
+  const aberto = document.querySelector(".menu-acoes button.ativo");
+  const fechar = aberto && aberto.dataset.painel === nome;
+  document.querySelectorAll(".menu-acoes button").forEach((botao) => {
+    const ativo = !fechar && botao.dataset.painel === nome;
+    botao.classList.toggle("ativo", ativo);
+    botao.setAttribute("aria-pressed", ativo ? "true" : "false");
+  });
+  $("painel-consulta").hidden = fechar || nome !== "consulta";
+  $("painel-nova").hidden = fechar || nome !== "nova";
+  if (!fechar && nome === "consulta") $("busca").focus();
+  if (!fechar && nome === "nova") $("nova-nome").focus();
+}
+
+document.querySelector(".menu-acoes").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("[data-painel]");
+  if (!botao) return;
+  escolherPainel(botao.dataset.painel);
+});
 
 function aoMudarPeriodo() {
   const ano = Number($("ano").value);
@@ -559,6 +884,12 @@ $("tabela-equipe").addEventListener("click", (evento) => {
   removerPessoa(Number(botao.dataset.remover));
 });
 
+$("busca-resultado").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("[data-pdf-pessoa]");
+  if (!botao) return;
+  gerarPdfPessoa(Number(botao.dataset.pdfPessoa), botao);
+});
+
 $("busca").addEventListener("input", () => {
   estado.busca = $("busca").value;
   renderGrade();
@@ -577,10 +908,13 @@ $("tabela-equipe").addEventListener("change", (evento) => {
     if (pessoa.local === "SUP" || !pessoa.local) pessoa.horario = "";
     else if (!pessoa.horario) pessoa.horario = "H1";
   }
+  if (campo === "nome") ordenarPessoas();
   if (estado.gerada) estado.alterada = true;
   salvar();
   renderEquipe();
   renderPaleta();
+  renderGrade();
+  renderBusca();
 });
 
 $("tabela-equipe").addEventListener("input", (evento) => {
