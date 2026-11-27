@@ -51,13 +51,12 @@
     </header>
 
     <main class="pagina">
-      <section class="painel no-print">
-        <div class="painel-topo">
-          <div>
-            <h2>Montar a escala</h2>
-            <p class="ajuda">Escolha o mês e o ano. A escala entra na hora, já com os sábados daquele mês. Depois pinte só as exceções: férias, licença, folga ou troca de posto.</p>
-          </div>
-          <div class="mes-box">
+      <section class="periodo no-print">
+        <div class="periodo-escolha">
+          <p class="periodo-rotulo">Comece por aqui</p>
+          <h2>Para qual mês é a escala?</h2>
+          <p class="ajuda">Escolha o mês antes de montar. A folha e os sábados acompanham esse calendário, tenha ele quatro ou cinco sábados.</p>
+          <div class="periodo-controles">
             <div>
               <label for="mes">Mês</label>
               <select id="mes"></select>
@@ -66,8 +65,18 @@
               <label for="ano">Ano</label>
               <select id="ano"></select>
             </div>
-            <button id="btn-gerar" class="btn-primario" type="button">Atualizar escala</button>
           </div>
+        </div>
+        <div class="periodo-sabados" id="regra-sabado"></div>
+      </section>
+
+      <section class="painel no-print">
+        <div class="painel-topo">
+          <div>
+            <h2>Montar a escala</h2>
+            <p class="ajuda">Depois de escolher o mês, pinte só as exceções: férias, licença, folga ou troca de posto.</p>
+          </div>
+          <button id="btn-gerar" class="btn-primario btn-atualizar" type="button">Atualizar escala</button>
         </div>
         <p id="aviso-grade" class="aviso" hidden>A equipe mudou. Atualize a escala para aplicar na grade. O que já foi pintado será substituído.</p>
 
@@ -79,14 +88,37 @@
 
         <div class="regras">
           <p><strong>Domingo:</strong> descanso, sem escala.</p>
-          <p id="regra-sabado"><strong>Sábado:</strong> grupo A trabalha o 1º, 3º e 5º sábado. Grupo B trabalha o 2º e o 4º. Quem folga fica FO.</p>
+          <p><strong>Sábado:</strong> o grupo A pega o 1º sábado do mês e depois um sim, um não. O grupo B pega os sábados que sobram. Quem folga fica FO.</p>
           <p><strong>H2:</strong> vale de segunda a sexta. No sábado trabalhado, o posto passa para H4.</p>
         </div>
 
-        <h3>Equipe</h3>
+        <div class="equipe-topo">
+          <h3>Equipe</h3>
+        </div>
         <div class="tabela-wrap">
           <table class="equipe" id="tabela-equipe"></table>
         </div>
+        <form id="form-pessoa" class="nova-pessoa">
+          <h3>Chegou alguém novo</h3>
+          <div>
+            <label for="nova-nome">Nome</label>
+            <input id="nova-nome" maxlength="40" placeholder="Nome" autocomplete="off">
+          </div>
+          <div>
+            <label for="nova-local">Local</label>
+            <select id="nova-local"></select>
+          </div>
+          <div>
+            <label for="nova-horario">Horário</label>
+            <select id="nova-horario"></select>
+          </div>
+          <div>
+            <label for="nova-sabado">Sábado</label>
+            <select id="nova-sabado"></select>
+          </div>
+          <button class="btn-primario btn-adicionar" type="submit">Adicionar</button>
+          <p id="nova-erro" class="erro" hidden></p>
+        </form>
 
         <h3>Pincel</h3>
         <p class="ajuda">Toque num código e depois na célula, ou no número do dia para preencher a coluna. Domingo não muda.</p>

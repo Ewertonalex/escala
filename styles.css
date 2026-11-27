@@ -178,9 +178,92 @@ input:focus, select:focus {
 
 .pagina { padding: 0 18px 28px; }
 
+.periodo {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(280px, 1fr);
+  gap: 18px;
+  align-items: stretch;
+  background: white;
+  border: 1px solid var(--linha);
+  border-radius: 18px;
+  box-shadow: var(--sombra);
+  padding: 22px;
+  margin-bottom: 16px;
+}
+
+.periodo-rotulo {
+  margin: 0;
+  color: var(--verde);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.periodo h2 {
+  margin: 6px 0 8px;
+  color: var(--tinta);
+  font-size: 28px;
+}
+
+.periodo-controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.periodo-controles select {
+  min-width: 180px;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 12px 14px;
+}
+
+.periodo-sabados {
+  background: linear-gradient(180deg, #f3faf6, #f7fbfe);
+  border: 1px solid #d7eee4;
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+
+.periodo-sabados p { margin: 0 0 6px; color: #24506a; line-height: 1.4; }
+
+.sabado-contagem {
+  color: var(--azul);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.btn-atualizar { width: auto; margin: 0; white-space: nowrap; }
+
+.equipe-topo { margin-top: 18px; }
+
+.nova-pessoa {
+  display: grid;
+  grid-template-columns: 1.1fr 1.3fr 1.2fr 1.4fr auto;
+  gap: 8px 10px;
+  align-items: end;
+  margin-top: 14px;
+  padding-top: 8px;
+}
+
+.nova-pessoa h3, .nova-pessoa .erro { grid-column: 1 / -1; }
+
+.btn-adicionar { width: auto; margin: 0; white-space: nowrap; }
+
+.btn-tirar {
+  background: transparent;
+  border: 0;
+  color: var(--perigo);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 8px;
+}
+
 .painel { padding: 18px; margin-bottom: 16px; }
 
-.painel-topo, .mes-box {
+.painel-topo {
   display: flex;
   justify-content: space-between;
   gap: 16px;
@@ -192,13 +275,9 @@ input:focus, select:focus {
   color: var(--tinta);
 }
 
-.painel h3 { margin-top: 18px; }
+.painel h3 { margin: 0 0 6px; }
 
-.mes-box { align-items: end; min-width: 320px; }
-
-.mes-box .btn-primario { width: auto; margin: 0; white-space: nowrap; }
-
-.mes-box select { min-width: 150px; }
+.painel > h3 { margin-top: 18px; }
 
 .busca { margin-top: 16px; }
 
@@ -499,9 +578,10 @@ input:focus, select:focus {
 }
 
 @media (max-width: 900px) {
-  .topo, .painel-topo, .mes-box, .regras, .quadros, .folha-topo {
+  .topo, .painel-topo, .periodo, .regras, .quadros, .folha-topo, .nova-pessoa {
     display: block;
   }
+  .nova-pessoa .btn-adicionar { margin-top: 10px; }
   .topo-usuario { margin-top: 12px; flex-wrap: wrap; }
   .topo-pessoa { text-align: left; border: 0; padding: 0; }
   .mes-box { margin-top: 12px; }

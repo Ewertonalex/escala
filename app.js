@@ -246,16 +246,30 @@ function opcoes(lista, valor, vazio) {
   )).join("");
 }
 
+function diasDoGrupo(grupo) {
+  return sabadosDoMes().filter((_, indice) => (grupo === "A" ? indice % 2 === 0 : indice % 2 === 1));
+}
+
+function textoGrupo(grupo) {
+  const dias = diasDoGrupo(grupo);
+  if (!dias.length) return `${grupo} — sem sábado neste mês`;
+  const rotulo = dias.length === 1 ? "dia" : "dias";
+  return `${grupo} — ${rotulo} ${dias.join(", ")}`;
+}
+
+function opcoesSabado(valor) {
+  return opcoes([
+    ["A", textoGrupo("A")],
+    ["B", textoGrupo("B")],
+    ["todos", "Todos os sábados do mês"],
+    ["nenhum", "Folga em todos os sábados"],
+  ], valor);
+}
+
 function renderEquipe() {
   const locais = [["SUP", "SUP — Supervisão"], ...LOCAIS.map(([id, nome]) => [id, `${id} — ${nome}`])];
   const horarios = HORARIOS.map((item) => [item.id, `${item.id} — ${item.texto}`]);
-  const sabados = [
-    ["A", "A — 1º, 3º e 5º"],
-    ["B", "B — 2º e 4º"],
-    ["todos", "Todos os sábados"],
-    ["nenhum", "Folga todo sábado"],
-  ];
-  const cabeca = "<tr><th>Nome</th><th>Local</th><th>Horário</th><th>Sábado</th><th>Posto na semana</th><th>Sábado trabalhado</th></tr>";
+  const cabeca = "<tr><th>Nome</th><th>Local</th><th>Horário</th><th>Sábado neste mês</th><th>Posto na semana</th><th>Sábado trabalhado</th><th></th></tr>";
   const linhas = estado.pessoas.map((pessoa, indice) => {
     const semana = codigoBase(pessoa) || "—";
     const sabado = pessoa.local ? (pessoa.sabado === "nenhum" ? "FO" : codigoSabado(pessoa)) : "—";
@@ -263,9 +277,10 @@ function renderEquipe() {
       <td><input data-pessoa="${indice}" data-campo="nome" value="${escapeHtml(pessoa.nome)}" maxlength="40" aria-label="Nome"></td>
       <td><select data-pessoa="${indice}" data-campo="local" aria-label="Local de ${escapeHtml(pessoa.nome)}">${opcoes(locais, pessoa.local, "Definir")}</select></td>
       <td><select data-pessoa="${indice}" data-campo="horario" aria-label="Horário de ${escapeHtml(pessoa.nome)}" ${pessoa.local === "SUP" || !pessoa.local ? "disabled" : ""}>${opcoes(horarios, pessoa.horario, "—")}</select></td>
-      <td><select data-pessoa="${indice}" data-campo="sabado" aria-label="Sábado de ${escapeHtml(pessoa.nome)}">${opcoes(sabados, pessoa.sabado)}</select></td>
+      <td><select data-pessoa="${indice}" data-campo="sabado" aria-label="Sábado de ${escapeHtml(pessoa.nome)}">${opcoesSabado(pessoa.sabado)}</select></td>
       <td>${semana}</td>
       <td>${pessoa.sabado === "todos" || pessoa.sabado === "A" || pessoa.sabado === "B" ? sabado : "FO"}</td>
+      <td><button type="button" class="btn-tirar" data-remover="${indice}">Tirar</button></td>
     </tr>`;
   }).join("");
   $("tabela-equipe").innerHTML = cabeca + linhas;
@@ -327,10 +342,82 @@ function renderLegendas() {
 
 function atualizarSabados() {
   const lista = sabadosDoMes();
-  const grupoA = lista.filter((_, indice) => indice % 2 === 0);
-  const grupoB = lista.filter((_, indice) => indice % 2 === 1);
+  const grupoA = diasDoGrupo("A");
+  const grupoB = diasDoGrupo("B");
   const mes = MESES[estado.mes - 1];
-  $("regra-sabado").innerHTML = `<strong>Sábado em ${mes}:</strong> ${lista.join(", ")}. Grupo A trabalha ${grupoA.join(", ") || "—"}. Grupo B trabalha ${grupoB.join(", ") || "—"}. Quem folga fica FO.`;
+  const quantidade = lista.length === 1 ? "1 sábado" : `${lista.length} sábados`;
+  $("regra-sabado").innerHTML = `<p class="sabado-contagem">${quantidade} em ${mes}</p><p>Dias: ${lista.join(", ") || "—"}.</p><p><strong>Grupo A</strong> trabalha ${grupoA.join(", ") || "—"}.</p><p><strong>Grupo B</strong> trabalha ${grupoB.join(", ") || "—"}.</p><p>Quem folga fica FO.</p>`;
+}
+
+function preencherNovaPessoa() {
+  const locais = [["SUP", "SUP — Supervisão"], ...LOCAIS.map(([id, nome]) => [id, `${id} — ${nome}`])];
+  const horarios = HORARIOS.map((item) => [item.id, `${item.id} — ${item.texto}`]);
+  if (!$("nova-local").options.length) {
+    $("nova-local").innerHTML = opcoes(locais, "JP", "Definir local");
+    $("nova-horario").innerHTML = opcoes(horarios, "H1");
+  }
+  const sabado = $("nova-sabado").value || "A";
+  $("nova-sabado").innerHTML = opcoesSabado(sabado);
+  const semHorario = !$("nova-local").value || $("nova-local").value === "SUP";
+  $("nova-horario").disabled = semHorario;
+}
+
+function adicionarPessoa(evento) {
+  evento.preventDefault();
+  const nome = $("nova-nome").value.trim().replace(/\s+/g, " ").toUpperCase();
+  const erro = $("nova-erro");
+  if (!nome) {
+    erro.hidden = false;
+    erro.textContent = "Informe o nome de quem chegou.";
+    return;
+  }
+  if (estado.pessoas.some((pessoa) => chaveNome(pessoa.nome) === chaveNome(nome))) {
+    erro.hidden = false;
+    erro.textContent = "Essa pessoa já está na lista.";
+    return;
+  }
+  const local = $("nova-local").value;
+  const pessoa = {
+    nome,
+    local,
+    horario: !local || local === "SUP" ? "" : $("nova-horario").value,
+    sabado: $("nova-sabado").value || "A",
+  };
+  const indice = estado.pessoas.length;
+  estado.pessoas.push(pessoa);
+  const total = diasNoMes(estado.ano, estado.mes);
+  for (let dia = 1; dia <= total; dia += 1) {
+    estado.celulas[`${indice}-${dia}`] = codigoPadrao(pessoa, dia);
+  }
+  estado.gerada = true;
+  estado.alterada = false;
+  $("nova-nome").value = "";
+  erro.hidden = true;
+  salvar();
+  renderEquipe();
+  renderPaleta();
+  renderGrade();
+  renderBusca();
+}
+
+function removerPessoa(indice) {
+  const total = diasNoMes(estado.ano, estado.mes);
+  const novas = {};
+  let destino = 0;
+  estado.pessoas.forEach((_, origem) => {
+    if (origem === indice) return;
+    for (let dia = 1; dia <= total; dia += 1) {
+      novas[`${destino}-${dia}`] = estado.celulas[`${origem}-${dia}`] || "";
+    }
+    destino += 1;
+  });
+  estado.pessoas.splice(indice, 1);
+  estado.celulas = novas;
+  salvar();
+  renderEquipe();
+  renderPaleta();
+  renderGrade();
+  renderBusca();
 }
 
 function pessoasEncontradas() {
@@ -397,6 +484,7 @@ function renderNotas() {
 
 function renderTudo() {
   preencherPeriodo();
+  preencherNovaPessoa();
   renderNotas();
   renderEquipe();
   renderPaleta();
@@ -463,6 +551,13 @@ function aoMudarPeriodo() {
 
 $("mes").addEventListener("change", aoMudarPeriodo);
 $("ano").addEventListener("change", aoMudarPeriodo);
+$("form-pessoa").addEventListener("submit", adicionarPessoa);
+$("nova-local").addEventListener("change", preencherNovaPessoa);
+$("tabela-equipe").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("[data-remover]");
+  if (!botao) return;
+  removerPessoa(Number(botao.dataset.remover));
+});
 
 $("busca").addEventListener("input", () => {
   estado.busca = $("busca").value;
