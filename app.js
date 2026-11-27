@@ -1,0 +1,550 @@
+const USUARIO = "supervisor";
+const SENHA = "cbtuseg123";
+const CHAVE = "cbtu-escala";
+const SESSAO = "cbtu-escala-acesso";
+
+const HORARIOS = [
+  { id: "H1", texto: "04:30 às 13:30", dias: "seg a sáb" },
+  { id: "H2", texto: "11h às 20h", dias: "seg a sex" },
+  { id: "H3", texto: "09h às 18h", dias: "seg a sáb" },
+  { id: "H4", texto: "08h às 17h", dias: "seg a sáb" },
+  { id: "H5", texto: "07h às 16h", dias: "seg a sáb" },
+];
+
+const LOCAIS = [
+  ["CB", "CABEDELO"],
+  ["VN", "VÁRZEA NOVA"],
+  ["JP", "JOÃO PESSOA"],
+  ["BX", "BAYUEX"],
+  ["SR", "SANTA RITA"],
+  ["RR", "RENASCER"],
+  ["RE", "JACARÉ"],
+  ["MD", "MANDACARÚ"],
+  ["JC", "JARDIM CAMBOINHA"],
+  ["TE", "EBN EXTRA"],
+];
+
+const LEGENDAS = [
+  ["D", "DESCANSO"],
+  ["LM", "LICENÇA MÉDICA"],
+  ["DC", "PORTADOR DE DOENÇA CRÔNICA"],
+  ["FE", "FÉRIAS"],
+  ["FR", "FERIADO"],
+  ["AF", "AFASTAMENTO ELEITORAL"],
+  ["LA", "LICENÇA ACOMPANHANTE"],
+  ["LP", "LICENÇA PATERNIDADE"],
+  ["SUP", "SUPERVISÃO"],
+  ["FO", "FOLGA RELATIVA À ESCALA ESPANHOLA"],
+];
+
+const EQUIPE_INICIAL = [
+  { nome: "ADRIANO", local: "JP", horario: "H2", sabado: "A" },
+  { nome: "ELTON", local: "SUP", horario: "", sabado: "todos" },
+  { nome: "ERANDIR", local: "JP", horario: "H1", sabado: "B" },
+  { nome: "EWERTON", local: "JP", horario: "H1", sabado: "A" },
+  { nome: "FERNANDO", local: "JP", horario: "H1", sabado: "B" },
+  { nome: "HOLANDA", local: "JP", horario: "H5", sabado: "B" },
+  { nome: "JOSINALDO", local: "CB", horario: "H2", sabado: "A" },
+  { nome: "KATY", local: "SUP", horario: "", sabado: "B" },
+  { nome: "MOISES", local: "JP", horario: "H1", sabado: "B" },
+  { nome: "NORBERTO", local: "JP", horario: "H1", sabado: "B" },
+  { nome: "TOBIAS", local: "JP", horario: "H4", sabado: "A" },
+  { nome: "WASHINTON", local: "", horario: "", sabado: "nenhum" },
+  { nome: "MATIAS", local: "", horario: "", sabado: "A" },
+  { nome: "ANDRE", local: "", horario: "", sabado: "B" },
+];
+
+const NOTAS_PADRAO = "Deve ser respeitado o intervalo intrajornada de 1h para repouso ou alimentação em todos os dias de trabalho, inclusive aos sábados.\n\nEm anexo segue a escala para o serviço nos trens extras.";
+
+const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+const $ = (id) => document.getElementById(id);
+
+let estado = carregar();
+
+function carregar() {
+  const hoje = new Date();
+  const base = {
+    ano: hoje.getFullYear(),
+    mes: hoje.getMonth() + 1,
+    pessoas: structuredClone(EQUIPE_INICIAL),
+    celulas: {},
+    gerada: false,
+    alterada: false,
+    pincel: "FE",
+    busca: "",
+    notas: NOTAS_PADRAO,
+  };
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE) || "null");
+    if (!salvo || !Array.isArray(salvo.pessoas)) return base;
+    return {
+      ...base,
+      ano: Number(salvo.ano) || base.ano,
+      mes: Number(salvo.mes) || base.mes,
+      pessoas: mesclarEquipe(salvo.pessoas),
+      celulas: salvo.celulas && typeof salvo.celulas === "object" ? salvo.celulas : {},
+      gerada: Boolean(salvo.gerada),
+      alterada: Boolean(salvo.alterada),
+      notas: typeof salvo.notas === "string" ? salvo.notas : NOTAS_PADRAO,
+    };
+  } catch {
+    return base;
+  }
+}
+
+function chaveNome(nome) {
+  return String(nome || "").normalize("NFD").replace(/\p{M}/gu, "").trim().toUpperCase();
+}
+
+function mesclarEquipe(salvas) {
+  const lista = salvas.map((pessoa) => ({
+    nome: String(pessoa.nome || "").slice(0, 40),
+    local: String(pessoa.local || ""),
+    horario: String(pessoa.horario || ""),
+    sabado: ["A", "B", "todos", "nenhum"].includes(pessoa.sabado) ? pessoa.sabado : "A",
+  }));
+  const nomes = new Set(lista.map((pessoa) => chaveNome(pessoa.nome)));
+  EQUIPE_INICIAL.forEach((pessoa) => {
+    if (!nomes.has(chaveNome(pessoa.nome))) lista.push(structuredClone(pessoa));
+  });
+  return lista;
+}
+
+function salvar() {
+  const { pincel, busca, ...resto } = estado;
+  localStorage.setItem(CHAVE, JSON.stringify(resto));
+}
+
+function ajustarNotas() {
+  const campo = $("notas");
+  if (!campo) return;
+  campo.style.height = "auto";
+  campo.style.height = `${Math.max(campo.scrollHeight, 72)}px`;
+}
+
+function diasNoMes(ano, mes) {
+  return new Date(ano, mes, 0).getDate();
+}
+
+function diaSemana(ano, mes, dia) {
+  return new Date(ano, mes - 1, dia).getDay();
+}
+
+function sabadosDoMes() {
+  const lista = [];
+  const total = diasNoMes(estado.ano, estado.mes);
+  for (let dia = 1; dia <= total; dia += 1) {
+    if (diaSemana(estado.ano, estado.mes, dia) === 6) lista.push(dia);
+  }
+  return lista;
+}
+
+function trabalhaNoSabado(pessoa, dia) {
+  if (pessoa.sabado === "todos") return true;
+  if (pessoa.sabado === "nenhum") return false;
+  const indice = sabadosDoMes().indexOf(dia);
+  if (pessoa.sabado === "A") return indice % 2 === 0;
+  if (pessoa.sabado === "B") return indice % 2 === 1;
+  return false;
+}
+
+function codigoBase(pessoa) {
+  if (pessoa.local === "SUP") return "SUP";
+  if (!pessoa.local || !pessoa.horario) return "";
+  return `${pessoa.local}-${pessoa.horario}`;
+}
+
+function codigoSabado(pessoa) {
+  if (!pessoa.local) return "";
+  if (pessoa.local === "SUP") return "SUP";
+  if (pessoa.horario === "H2") return `${pessoa.local}-H4`;
+  return codigoBase(pessoa);
+}
+
+function codigoPadrao(pessoa, dia) {
+  const semana = diaSemana(estado.ano, estado.mes, dia);
+  if (semana === 0) return "D";
+  if (!pessoa.local) return "";
+  if (semana === 6) return trabalhaNoSabado(pessoa, dia) ? codigoSabado(pessoa) : "FO";
+  return codigoBase(pessoa);
+}
+
+function classeCodigo(codigo, semana) {
+  if (semana === 0 || codigo === "D") return "domingo";
+  if (codigo === "FO") return "folga";
+  if (codigo === "FR") return "feriado";
+  if (codigo === "FE") return "ferias";
+  if (["LM", "DC", "AF", "LA", "LP"].includes(codigo)) return "licenca";
+  if (!codigo && semana === 6) return "sabado";
+  if (!codigo) return "vazio";
+  if (semana === 6) return "sabado";
+  return "";
+}
+
+function detalheCodigo(codigo) {
+  if (!codigo) return { sigla: "—", texto: "Sem posto definido" };
+  const legenda = LEGENDAS.find(([sigla]) => sigla === codigo);
+  if (legenda) return { sigla: legenda[0], texto: legenda[1] };
+  const [local, horario] = String(codigo).split("-");
+  const nomeLocal = LOCAIS.find(([sigla]) => sigla === local);
+  const nomeHorario = HORARIOS.find((item) => item.id === horario);
+  if (nomeLocal && nomeHorario) return { sigla: codigo, texto: `${nomeLocal[1]} · ${nomeHorario.texto}` };
+  if (codigo === "SUP") return { sigla: "SUP", texto: "SUPERVISÃO" };
+  return { sigla: codigo, texto: codigo };
+}
+
+function textoPincel(codigo) {
+  const legenda = LEGENDAS.find(([sigla]) => sigla === codigo);
+  if (legenda) return `${legenda[0]} — ${legenda[1]}`;
+  const [local, horario] = String(codigo).split("-");
+  const nomeLocal = LOCAIS.find(([sigla]) => sigla === local);
+  const nomeHorario = HORARIOS.find((item) => item.id === horario);
+  if (nomeLocal && nomeHorario) return `${codigo} — ${nomeLocal[1]}, ${nomeHorario.texto}`;
+  return codigo;
+}
+
+function gerar() {
+  const total = diasNoMes(estado.ano, estado.mes);
+  estado.celulas = {};
+  estado.pessoas.forEach((pessoa, indice) => {
+    for (let dia = 1; dia <= total; dia += 1) {
+      estado.celulas[`${indice}-${dia}`] = codigoPadrao(pessoa, dia);
+    }
+  });
+  estado.gerada = true;
+  estado.alterada = false;
+  salvar();
+  renderTudo();
+}
+
+function pintarCelula(indice, dia) {
+  if (!estado.gerada) return;
+  if (diaSemana(estado.ano, estado.mes, dia) === 0) return;
+  estado.celulas[`${indice}-${dia}`] = estado.pincel;
+  salvar();
+  renderGrade();
+  renderBusca();
+}
+
+function pintarColuna(dia) {
+  if (!estado.gerada) return;
+  if (diaSemana(estado.ano, estado.mes, dia) === 0) return;
+  estado.pessoas.forEach((_, indice) => {
+    estado.celulas[`${indice}-${dia}`] = estado.pincel;
+  });
+  salvar();
+  renderGrade();
+  renderBusca();
+}
+
+function opcoes(lista, valor, vazio) {
+  const inicio = vazio ? `<option value="">${vazio}</option>` : "";
+  return inicio + lista.map(([id, rotulo]) => (
+    `<option value="${id}"${id === valor ? " selected" : ""}>${rotulo}</option>`
+  )).join("");
+}
+
+function renderEquipe() {
+  const locais = [["SUP", "SUP — Supervisão"], ...LOCAIS.map(([id, nome]) => [id, `${id} — ${nome}`])];
+  const horarios = HORARIOS.map((item) => [item.id, `${item.id} — ${item.texto}`]);
+  const sabados = [
+    ["A", "A — 1º, 3º e 5º"],
+    ["B", "B — 2º e 4º"],
+    ["todos", "Todos os sábados"],
+    ["nenhum", "Folga todo sábado"],
+  ];
+  const cabeca = "<tr><th>Nome</th><th>Local</th><th>Horário</th><th>Sábado</th><th>Posto na semana</th><th>Sábado trabalhado</th></tr>";
+  const linhas = estado.pessoas.map((pessoa, indice) => {
+    const semana = codigoBase(pessoa) || "—";
+    const sabado = pessoa.local ? (pessoa.sabado === "nenhum" ? "FO" : codigoSabado(pessoa)) : "—";
+    return `<tr>
+      <td><input data-pessoa="${indice}" data-campo="nome" value="${escapeHtml(pessoa.nome)}" maxlength="40" aria-label="Nome"></td>
+      <td><select data-pessoa="${indice}" data-campo="local" aria-label="Local de ${escapeHtml(pessoa.nome)}">${opcoes(locais, pessoa.local, "Definir")}</select></td>
+      <td><select data-pessoa="${indice}" data-campo="horario" aria-label="Horário de ${escapeHtml(pessoa.nome)}" ${pessoa.local === "SUP" || !pessoa.local ? "disabled" : ""}>${opcoes(horarios, pessoa.horario, "—")}</select></td>
+      <td><select data-pessoa="${indice}" data-campo="sabado" aria-label="Sábado de ${escapeHtml(pessoa.nome)}">${opcoes(sabados, pessoa.sabado)}</select></td>
+      <td>${semana}</td>
+      <td>${pessoa.sabado === "todos" || pessoa.sabado === "A" || pessoa.sabado === "B" ? sabado : "FO"}</td>
+    </tr>`;
+  }).join("");
+  $("tabela-equipe").innerHTML = cabeca + linhas;
+}
+
+function postosUsados() {
+  const usados = new Set();
+  estado.pessoas.forEach((pessoa) => {
+    const base = codigoBase(pessoa);
+    const sabado = codigoSabado(pessoa);
+    if (base) usados.add(base);
+    if (sabado && sabado !== "FO") usados.add(sabado);
+  });
+  return [...usados].sort();
+}
+
+function renderPaleta() {
+  const codigos = [...new Set([...postosUsados(), "FO", "FE", "FR", "LM", "DC", "AF", "LA", "LP", "SUP"])];
+  $("paleta").innerHTML = codigos.map((codigo) => (
+    `<button type="button" class="chip${codigo === estado.pincel ? " ativo" : ""}" data-pincel="${codigo}">${codigo}</button>`
+  )).join("");
+  const locais = [["SUP", "SUP — Supervisão"], ...LOCAIS.map(([sigla, nome]) => [sigla, `${sigla} — ${nome}`])];
+  $("posto-local").innerHTML = opcoes(locais, $("posto-local").value || "JP");
+  $("posto-horario").innerHTML = opcoes(HORARIOS.map((item) => [item.id, item.id]), $("posto-horario").value || "H1");
+}
+
+function renderGrade() {
+  const total = diasNoMes(estado.ano, estado.mes);
+  const mes = MESES[estado.mes - 1];
+  $("folha-periodo").textContent = `ASO · ${mes}/${estado.ano}`;
+  let cabeca = `<tr><th class="nome-head">ASO<br>${String(estado.mes).padStart(2, "0")}/${String(estado.ano).slice(2)}</th>`;
+  for (let dia = 1; dia <= total; dia += 1) {
+    const semana = diaSemana(estado.ano, estado.mes, dia);
+    cabeca += `<th class="${classeCodigo("", semana)}"><button type="button" class="dia-btn" data-coluna="${dia}" title="Preencher o dia ${dia}">${dia}<small>${SEMANA[semana]}</small></button></th>`;
+  }
+  cabeca += "</tr>";
+  const termo = chaveNome(estado.busca);
+  const corpo = estado.pessoas.map((pessoa, indice) => {
+    const faixa = `faixa-${indice % 6}`;
+    const achou = termo && chaveNome(pessoa.nome).includes(termo);
+    const marca = termo ? (achou ? " destaque" : " apagada") : "";
+    let linha = `<tr class="${faixa}${marca}"><th class="nome">${escapeHtml(pessoa.nome || "—")}</th>`;
+    for (let dia = 1; dia <= total; dia += 1) {
+      const semana = diaSemana(estado.ano, estado.mes, dia);
+      const codigo = estado.celulas[`${indice}-${dia}`] || "";
+      const classe = classeCodigo(codigo, semana);
+      linha += `<td class="${faixa} ${classe}"><button type="button" class="celula" data-pessoa="${indice}" data-dia="${dia}">${codigo}</button></td>`;
+    }
+    return `${linha}</tr>`;
+  }).join("");
+  $("grade").innerHTML = cabeca + corpo;
+}
+
+function renderLegendas() {
+  $("tabela-horarios").innerHTML = HORARIOS.map((item) => `<tr><td>${item.id}</td><td>${item.texto} · ${item.dias}</td></tr>`).join("");
+  $("tabela-locais").innerHTML = LOCAIS.map(([sigla, nome]) => `<tr><td>${sigla}</td><td>${nome}</td></tr>`).join("");
+  $("tabela-legendas").innerHTML = LEGENDAS.map(([sigla, nome]) => `<tr><td>${sigla}</td><td>${nome}</td></tr>`).join("");
+}
+
+function atualizarSabados() {
+  const lista = sabadosDoMes();
+  const grupoA = lista.filter((_, indice) => indice % 2 === 0);
+  const grupoB = lista.filter((_, indice) => indice % 2 === 1);
+  const mes = MESES[estado.mes - 1];
+  $("regra-sabado").innerHTML = `<strong>Sábado em ${mes}:</strong> ${lista.join(", ")}. Grupo A trabalha ${grupoA.join(", ") || "—"}. Grupo B trabalha ${grupoB.join(", ") || "—"}. Quem folga fica FO.`;
+}
+
+function pessoasEncontradas() {
+  const termo = chaveNome(estado.busca);
+  if (!termo) return [];
+  return estado.pessoas
+    .map((pessoa, indice) => ({ pessoa, indice }))
+    .filter(({ pessoa }) => chaveNome(pessoa.nome).includes(termo));
+}
+
+function renderBusca() {
+  const painel = $("busca-resultado");
+  const termo = estado.busca.trim();
+  if (!termo) {
+    painel.innerHTML = "<p class=\"busca-vazio\">Digite um nome da equipe para ver o posto e o horário de cada dia.</p>";
+    return;
+  }
+  const achados = pessoasEncontradas();
+  if (!achados.length) {
+    painel.innerHTML = "<p class=\"busca-vazio\">Nenhuma pessoa com esse nome na equipe.</p>";
+    return;
+  }
+  const total = diasNoMes(estado.ano, estado.mes);
+  painel.innerHTML = achados.map(({ pessoa, indice }) => {
+    const base = detalheCodigo(codigoBase(pessoa));
+    const sabado = detalheCodigo(pessoa.local ? codigoSabado(pessoa) : "");
+    const resumo = `<p class="busca-resumo"><strong>${escapeHtml(pessoa.nome)}</strong> · semana: ${escapeHtml(base.sigla)} — ${escapeHtml(base.texto)}. Sábado trabalhado: ${escapeHtml(sabado.sigla)} — ${escapeHtml(sabado.texto)}.</p>`;
+    if (achados.length > 3) return resumo;
+    const dias = [];
+    for (let dia = 1; dia <= total; dia += 1) {
+      const codigo = estado.celulas[`${indice}-${dia}`] || "";
+      const info = detalheCodigo(codigo);
+      const semana = SEMANA[diaSemana(estado.ano, estado.mes, dia)];
+      dias.push(`<div class="consulta-dia ${classeCodigo(codigo, diaSemana(estado.ano, estado.mes, dia))}"><strong>${String(dia).padStart(2, "0")} ${semana}</strong><span>${escapeHtml(info.sigla)}</span><small>${escapeHtml(info.texto)}</small></div>`);
+    }
+    return `${resumo}<div class="consulta-dias">${dias.join("")}</div>`;
+  }).join("");
+}
+
+function atualizarPincel() {
+  const texto = estado.gerada
+    ? `Pincel atual: ${textoPincel(estado.pincel)}. Domingo permanece em descanso.`
+    : "Gere a escala para pintar as exceções.";
+  $("pincel-atual").textContent = texto;
+  $("aviso-grade").hidden = !estado.alterada;
+}
+
+function preencherPeriodo() {
+  const hoje = new Date().getFullYear();
+  const anos = [...new Set([estado.ano, hoje - 1, hoje, hoje + 1, hoje + 2])].sort();
+  $("ano").innerHTML = anos.map((ano) => `<option value="${ano}"${ano === estado.ano ? " selected" : ""}>${ano}</option>`).join("");
+  $("mes").innerHTML = MESES.map((nome, indice) => {
+    const mes = indice + 1;
+    return `<option value="${mes}"${mes === estado.mes ? " selected" : ""}>${nome}</option>`;
+  }).join("");
+}
+
+function renderNotas() {
+  const campo = $("notas");
+  if (document.activeElement === campo) return;
+  campo.value = estado.notas;
+  ajustarNotas();
+}
+
+function renderTudo() {
+  preencherPeriodo();
+  renderNotas();
+  renderEquipe();
+  renderPaleta();
+  renderGrade();
+  renderBusca();
+  renderLegendas();
+  atualizarSabados();
+  atualizarPincel();
+}
+
+function escapeHtml(valor) {
+  return String(valor).replace(/[&<>"']/g, (letra) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[letra]);
+}
+
+function entrar(evento) {
+  evento.preventDefault();
+  const usuario = $("usuario").value.trim().toLowerCase();
+  const senha = $("senha").value;
+  if (usuario !== USUARIO || senha !== SENHA) {
+    $("acesso-erro").hidden = false;
+    $("acesso-erro").textContent = "Usuário ou senha não conferem.";
+    return;
+  }
+  sessionStorage.setItem(SESSAO, "1");
+  abrir();
+}
+
+function abrir() {
+  $("acesso").hidden = true;
+  $("app").hidden = false;
+  $("usuario-logado").textContent = USUARIO;
+  if (!estado.gerada) gerar();
+  else renderTudo();
+}
+
+function sair() {
+  sessionStorage.removeItem(SESSAO);
+  $("app").hidden = true;
+  $("acesso").hidden = false;
+  $("senha").value = "";
+}
+
+$("form-acesso").addEventListener("submit", entrar);
+$("btn-sair").addEventListener("click", sair);
+$("btn-imprimir").addEventListener("click", () => window.print());
+$("notas").addEventListener("input", () => {
+  estado.notas = $("notas").value;
+  salvar();
+  ajustarNotas();
+});
+window.addEventListener("beforeprint", ajustarNotas);
+$("btn-gerar").addEventListener("click", gerar);
+
+function aoMudarPeriodo() {
+  const ano = Number($("ano").value);
+  const mes = Number($("mes").value);
+  if (!ano || !mes) return;
+  estado.ano = ano;
+  estado.mes = mes;
+  gerar();
+}
+
+$("mes").addEventListener("change", aoMudarPeriodo);
+$("ano").addEventListener("change", aoMudarPeriodo);
+
+$("busca").addEventListener("input", () => {
+  estado.busca = $("busca").value;
+  renderGrade();
+  renderBusca();
+  const linha = document.querySelector("#grade tr.destaque");
+  if (linha) linha.scrollIntoView({ block: "nearest", inline: "nearest" });
+});
+
+$("tabela-equipe").addEventListener("change", (evento) => {
+  const campo = evento.target.dataset.campo;
+  const indice = Number(evento.target.dataset.pessoa);
+  const pessoa = estado.pessoas[indice];
+  if (!pessoa || !campo) return;
+  pessoa[campo] = evento.target.value;
+  if (campo === "local") {
+    if (pessoa.local === "SUP" || !pessoa.local) pessoa.horario = "";
+    else if (!pessoa.horario) pessoa.horario = "H1";
+  }
+  if (estado.gerada) estado.alterada = true;
+  salvar();
+  renderEquipe();
+  renderPaleta();
+});
+
+$("tabela-equipe").addEventListener("input", (evento) => {
+  if (evento.target.dataset.campo !== "nome") return;
+  const pessoa = estado.pessoas[Number(evento.target.dataset.pessoa)];
+  if (!pessoa) return;
+  pessoa.nome = evento.target.value;
+  if (estado.gerada) estado.alterada = true;
+  salvar();
+  renderGrade();
+  renderBusca();
+  atualizarPincel();
+});
+
+$("paleta").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("[data-pincel]");
+  if (!botao) return;
+  estado.pincel = botao.dataset.pincel;
+  renderPaleta();
+  atualizarPincel();
+});
+
+$("usar-posto").addEventListener("click", () => {
+  const local = $("posto-local").value;
+  const horario = $("posto-horario").value;
+  estado.pincel = local === "SUP" ? "SUP" : `${local}-${horario}`;
+  renderPaleta();
+  atualizarPincel();
+});
+
+$("grade").addEventListener("click", (evento) => {
+  const coluna = evento.target.closest("[data-coluna]");
+  if (coluna) {
+    pintarColuna(Number(coluna.dataset.coluna));
+    return;
+  }
+  const celula = evento.target.closest("[data-dia]");
+  if (!celula) return;
+  pintarCelula(Number(celula.dataset.pessoa), Number(celula.dataset.dia));
+});
+
+if (!$("folha").querySelector(".selo")) {
+  const selo = document.createElement("div");
+  selo.className = "selo";
+  selo.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 10V8a5 5 0 0 1 10 0v2h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V8a3 3 0 0 0-6 0v2z"/></svg> Produto privado · criado por Ewerton Alexander`;
+  $("folha").appendChild(selo);
+}
+
+if (estado.gerada) {
+  const total = diasNoMes(estado.ano, estado.mes);
+  let mudou = false;
+  estado.pessoas.forEach((pessoa, indice) => {
+    if (estado.celulas[`${indice}-1`] !== undefined) return;
+    for (let dia = 1; dia <= total; dia += 1) {
+      estado.celulas[`${indice}-${dia}`] = codigoPadrao(pessoa, dia);
+    }
+    mudou = true;
+  });
+  if (mudou) salvar();
+}
+
+if (sessionStorage.getItem(SESSAO) === "1") abrir();

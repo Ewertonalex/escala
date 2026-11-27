@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0080C8">
+  <meta name="description" content="Escala mensal da Segurança Operacional da CBTU.">
+  <title>Escala — Segurança Operacional CBTU</title>
+  <link rel="icon" href="assets/cbtu-icone.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <section id="acesso" class="acesso">
+    <div class="acesso-card">
+      <img class="acesso-logo" src="assets/cbtu-logo.png" alt="Companhia Brasileira de Trens Urbanos — CBTU">
+      <p class="acesso-area">Segurança Operacional</p>
+      <h1>Escala mensal</h1>
+      <p class="acesso-texto">Entre para montar a escala do mês. Domingo fica em descanso e o sábado reveza quinzenalmente.</p>
+      <form id="form-acesso">
+        <div class="field">
+          <label for="usuario">Usuário</label>
+          <input id="usuario" name="usuario" autocomplete="username" maxlength="40" required>
+        </div>
+        <div class="field">
+          <label for="senha">Senha</label>
+          <input id="senha" name="senha" type="password" autocomplete="current-password" maxlength="40" required>
+        </div>
+        <p id="acesso-erro" class="erro" hidden></p>
+        <button class="btn-primario" type="submit">Entrar</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="app" hidden>
+    <header class="topo no-print">
+      <div class="topo-marca">
+        <img src="assets/cbtu-logo.png" alt="Companhia Brasileira de Trens Urbanos — CBTU">
+        <div class="topo-titulo">
+          <strong>Escala mensal</strong>
+          <span>Segurança Operacional</span>
+        </div>
+      </div>
+      <div class="topo-usuario">
+        <div class="topo-pessoa">
+          <p class="topo-rotulo">Supervisor</p>
+          <p id="usuario-logado">supervisor</p>
+        </div>
+        <button id="btn-sair" type="button">Sair</button>
+        <button id="btn-imprimir" class="btn-primario btn-imprimir" type="button">Imprimir</button>
+      </div>
+    </header>
+
+    <main class="pagina">
+      <section class="painel no-print">
+        <div class="painel-topo">
+          <div>
+            <h2>Montar a escala</h2>
+            <p class="ajuda">Escolha o mês e o ano. A escala entra na hora, já com os sábados daquele mês. Depois pinte só as exceções: férias, licença, folga ou troca de posto.</p>
+          </div>
+          <div class="mes-box">
+            <div>
+              <label for="mes">Mês</label>
+              <select id="mes"></select>
+            </div>
+            <div>
+              <label for="ano">Ano</label>
+              <select id="ano"></select>
+            </div>
+            <button id="btn-gerar" class="btn-primario" type="button">Atualizar escala</button>
+          </div>
+        </div>
+        <p id="aviso-grade" class="aviso" hidden>A equipe mudou. Atualize a escala para aplicar na grade. O que já foi pintado será substituído.</p>
+
+        <div class="busca">
+          <label for="busca">Consultar pessoa</label>
+          <input id="busca" type="search" placeholder="Digite o nome para ver onde e em qual horário está" autocomplete="off">
+          <div id="busca-resultado" class="busca-resultado"></div>
+        </div>
+
+        <div class="regras">
+          <p><strong>Domingo:</strong> descanso, sem escala.</p>
+          <p id="regra-sabado"><strong>Sábado:</strong> grupo A trabalha o 1º, 3º e 5º sábado. Grupo B trabalha o 2º e o 4º. Quem folga fica FO.</p>
+          <p><strong>H2:</strong> vale de segunda a sexta. No sábado trabalhado, o posto passa para H4.</p>
+        </div>
+
+        <h3>Equipe</h3>
+        <div class="tabela-wrap">
+          <table class="equipe" id="tabela-equipe"></table>
+        </div>
+
+        <h3>Pincel</h3>
+        <p class="ajuda">Toque num código e depois na célula, ou no número do dia para preencher a coluna. Domingo não muda.</p>
+        <div id="paleta" class="paleta"></div>
+        <div class="compositor">
+          <label for="posto-local">Posto avulso</label>
+          <select id="posto-local"></select>
+          <select id="posto-horario" aria-label="Horário do posto avulso"></select>
+          <button id="usar-posto" type="button">Usar no pincel</button>
+        </div>
+        <p id="pincel-atual" class="pincel-atual"></p>
+      </section>
+
+      <article id="folha" class="folha">
+        <header class="folha-topo">
+          <div class="marca">
+            <img src="assets/cbtu-logo.png" alt="Companhia Brasileira de Trens Urbanos — CBTU">
+            <div class="marca-area">Segurança Operacional</div>
+          </div>
+          <div class="folha-ident">
+            <h1>Escala mensal de serviço</h1>
+            <p id="folha-periodo">ASO</p>
+          </div>
+        </header>
+
+        <div class="grade-wrap">
+          <table class="grade" id="grade"></table>
+        </div>
+
+        <section class="rodape-doc">
+          <div class="quadros">
+            <div>
+              <h2>Horários</h2>
+              <table class="legenda" id="tabela-horarios"></table>
+            </div>
+            <div>
+              <h2>Locais</h2>
+              <table class="legenda" id="tabela-locais"></table>
+            </div>
+            <div>
+              <h2>Legendas</h2>
+              <table class="legenda" id="tabela-legendas"></table>
+            </div>
+          </div>
+
+          <div class="notas-box">
+            <p class="notas-dica no-print">Observações da escala. Edite, acrescente ou apague. O texto sai na impressão.</p>
+            <textarea id="notas" class="notas" aria-label="Observações da escala"></textarea>
+          </div>
+
+          <div class="assinaturas">
+            <div>
+              <div class="assinatura-linha"></div>
+              <p>Elaboração</p>
+            </div>
+            <div>
+              <div class="assinatura-linha"></div>
+              <p>De acordo</p>
+            </div>
+          </div>
+        </section>
+      </article>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
